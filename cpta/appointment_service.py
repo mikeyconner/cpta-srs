@@ -70,7 +70,8 @@ class AppointmentService:
             return Result.fail("BAD_STATE", "当前状态不允许取消")
         # 24小时窗口校验（FR-005）：开测前24小时内不可取消
         slot_start = self._schedule_service.get_slot_start_time(appointment.slot_id)
-        if slot_start.timestamp() - CANCEL_WINDOW_HOURS * 3600 < datetime.now().timestamp():
+        # bug#1 修复：边界应为"<="，开测前整 24 小时即不可取消（FR-005）
+        if slot_start.timestamp() - CANCEL_WINDOW_HOURS * 3600 <= datetime.now().timestamp():
             return Result.fail("TIME_WINDOW", "开测前24小时内不可取消")
         appointment.cancel()
         self._repository.update(appointment)
