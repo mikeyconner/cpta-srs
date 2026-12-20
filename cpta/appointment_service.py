@@ -30,6 +30,16 @@ class AppointmentService:
         self._notification_service = notification_service
         self._repository = repository
 
+    def _safe_notify(self, user_id: int, template_code: str, params: str) -> None:
+        """安全通知（bug#2 修复）：通知失败不得阻断主流程（SRS 4.1 容错性）。
+
+        生产环境应改为消息入队 + 重发；本实验内存实现中静默吞异常。
+        """
+        try:
+            self._notification_service.send_async(user_id, template_code, params)
+        except Exception:
+            pass
+
     def book(self, stu_id: int, slot_id: int) -> Result[Appointment]:
         """预约体测（核心用例，对应实验三用例1、实验五时序图）。
 
@@ -50,8 +60,7 @@ class AppointmentService:
         appointment = Appointment(stu_id=stu_id, slot_id=slot_id)
         self._repository.save(appointment)
         # 步骤4：异步发送预约成功通知（FR-014 / IJ-09），不阻塞主流程
-        self._notification_service.send_async(
-            stu_id, "APPT_SUCCESS", str(appointment.appt_id))
+        self._safe_notify(stu_id, "APPT_SUCCESS", str(appointment.appt_id))
         return Result.ok(appointment)
 
     def cancel(self, appt_id: int) -> Result[None]:
@@ -76,6 +85,5 @@ class AppointmentService:
         appointment.cancel()
         self._repository.update(appointment)
         self._schedule_service.release_slot(appointment.slot_id)
-        self._notification_service.send_async(
-            appointment.stu_id, "APPT_CANCEL", str(appt_id))
+        self._safe_notify(appointment.stu_id, "APPT_CANCEL", str(appt_id))
         return Result.ok()

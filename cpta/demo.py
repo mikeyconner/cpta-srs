@@ -20,7 +20,7 @@ class _StubUserService(UserService):
 
 
 class _StubScheduleService(ScheduleService):
-    """排期模块内存桩：模拟数据库原子扣减（真实环境靠 UPDATE 行锁）。"""
+    """排期模块内存桩：模拟数据库原子扣减。"""
 
     def __init__(self) -> None:
         self._slots: dict[int, list] = {}      # slot_id -> [capacity, booked]
@@ -45,11 +45,19 @@ class _StubScheduleService(ScheduleService):
     def get_slot_start_time(self, slot_id: int) -> datetime:
         return self._start[slot_id]
 
+    def booked(self, slot_id: int) -> int:
+        """已约人数查询（供集成测试观测模块间联动状态）。"""
+        return self._slots[slot_id][1]
+
 
 class _StubNotificationService(NotificationService):
-    """通知模块内存桩：打印代替真实发送。"""
+    """通知模块内存桩：打印代替真实发送；calls 记录发送次数供测试观测。"""
+
+    def __init__(self) -> None:
+        self.calls = 0
 
     def send_async(self, user_id: int, template_code: str, params: str) -> None:
+        self.calls += 1
         print(f"  [通知] userId={user_id} 模板={template_code} 参数={params}")
 
 
